@@ -144,7 +144,7 @@ namespace ArborTest
         }
 
         [Test]
-        public void Record_KeyedWritesKeyOnly_ConstantWritesConstant()
+        public void Record_KeyedWritesKey_ConstantWritesConstant()
         {
             var keyed = Dec.Recorder.Write(new WriteNode(BlackboardParameter<int>.Tree("height"), 10));
             Assert.That(keyed, Does.Contain("<key>height</key>"));

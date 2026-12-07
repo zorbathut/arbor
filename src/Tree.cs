@@ -41,7 +41,7 @@ namespace Arbor
 
             if (!id.IsResolved())
             {
-                Dbg.Err($"Attempted to register blackboard parameter `{id}`, which is known only by its label; a node's own parameters resolve through BlackboardResolve");
+                Dbg.Err($"Attempted to register blackboard parameter `{id}`, which is known only by its label or its key; a node's own parameters resolve through BlackboardResolve");
                 return;
             }
 
@@ -54,7 +54,7 @@ namespace Arbor
             RegisterIdentified(id, byLabel: false);
         }
 
-        // Registers a node's parameter, first making one known only by its label (a parameter a recorder read, BlackboardParameter.Record) into this tree's parameter of that label: the same one for every node of the tree naming it, minted the first time. Code-minted parameters are registered as they are. A label is either a bare label or a code-minted parameter's within a tree, never both: a bare label can't reach a parameter code holds and sets, so a collision is an error rather than a silent second parameter of one name, from whichever side registers second.
+        // Registers a node's parameter, first making one known only by its label (a parameter a recorder read, BlackboardParameter.Record) into this tree's parameter of that label: the same one for every node of the tree naming it, minted the first time. One naming a declared variable (BlackboardParameter.Item) first takes the variable's label as it stands and drops the key, so it resolves exactly as a bare label would, and nothing built from here on holds the key. Code-minted parameters are registered as they are. A label is either a bare label or a code-minted parameter's within a tree, never both: a bare label can't reach a parameter code holds and sets, so a collision is an error rather than a silent second parameter of one name, from whichever side registers second.
         public void BlackboardResolve<T>(ref BlackboardParameter<T> id)
         {
             if (id.IsConstant())
@@ -67,6 +67,18 @@ namespace Arbor
             {
                 Dbg.Err("Cannot add more blackboard parameters after the tree has been loaded");
                 return;
+            }
+
+            if (id.item != null)
+            {
+                var label = id.item.Label;
+                id.item = null;
+                if (string.IsNullOrEmpty(label))
+                {
+                    Dbg.Err("Attempted to register a blackboard parameter naming a variable with an empty label; it reads as a constant");
+                    return;
+                }
+                id.identifier.label = label;
             }
 
             if (id.IsResolved())

@@ -16,11 +16,30 @@ namespace Arbor
         internal static ulong s_uid = 0;    // always interlocked
     }
 
+    // A blackboard variable declared somewhere other than in code, which a parameter names by reference (BlackboardParameter<T>.Item) rather than by label. Its tree reads its label as it builds, so whatever declares it may rename it until then, and every parameter naming it follows. Partial, so a project compiling Arbor alongside its own code can give every key a base of its own.
+    public partial interface IBlackboardKey
+    {
+        string Label { get; }
+    }
+
+    // A key to a variable of one type, so a parameter of another type can't name it.
+    public interface IBlackboardKey<T> : IBlackboardKey
+    {
+    }
+
     [Dec.CloneStructPiecewise]
     public struct BlackboardParameter<T> : Dec.IRecordable
     {
         internal BlackboardIdentifier identifier;
         internal T constant;
+
+        // The variable this parameter names, until its tree resolves it (TreeDec.BlackboardResolve) into the variable's label and drops it, so a built tree, its State and a save never hold one.
+        internal IBlackboardKey<T> item;
+
+        // The labels a recorded parameter's definition form uses, for anything that walks its recorded positions.
+        public const string ItemLabel = nameof(item);
+        public const string KeyLabel = "key";
+        public const string ConstantLabel = nameof(constant);
 
         public static BlackboardParameter<T> Tree(string id)
         {
@@ -37,6 +56,24 @@ namespace Arbor
         public static BlackboardParameter<T> Constant(T initial)
         {
             return new BlackboardParameter<T> { constant = initial };
+        }
+
+        // The parameter of a declared variable, known by its key until its tree resolves it.
+        public static BlackboardParameter<T> Item(IBlackboardKey<T> key)
+        {
+            if (key == null)
+            {
+                Dbg.Err("Attempted to create a blackboard parameter from a null key; it would be a constant");
+                return default;
+            }
+
+            return new BlackboardParameter<T> { item = key };
+        }
+
+        // The label naming the parameter: its variable's as it stands, for one still naming a key. Null for a constant.
+        public string Label
+        {
+            get { return item != null ? item.Label : identifier.label; }
         }
 
         public T Get()
@@ -74,7 +111,7 @@ namespace Arbor
 
         public bool IsConstant()
         {
-            return string.IsNullOrEmpty(identifier.label);
+            return string.IsNullOrEmpty(identifier.label) && item == null;
         }
 
         internal bool IsResolved()
@@ -82,7 +119,7 @@ namespace Arbor
             return identifier.uid != 0;
         }
 
-        // Two forms. Within a built tree's State, such as a Worker's local in a save, the parameter is that tree's registration index, which the State's signatures vouch for on load. Anywhere else it's a tree's definition: the label that names the parameter, or the constant while there is none. The uid is never recorded, since it comes from a process-wide counter; a parameter read back by label is known by it alone until its tree resolves it (TreeDec.BlackboardResolve), so one label names one parameter of each tree that reads it. The key comes first so that its position stays put while the constant comes and goes.
+        // Two forms. Within a built tree's State, such as a Worker's local in a save, the parameter is that tree's registration index, which the State's signatures vouch for on load. Anywhere else it's a tree's definition: the variable it names, as a shared reference to its key; or the label that names it; or the constant while there is neither. The uid is never recorded, since it comes from a process-wide counter; a parameter read back by key or label is known by it alone until its tree resolves it (TreeDec.BlackboardResolve), so one label names one parameter of each tree that reads it. Positions that come and go follow the ones that stay put.
         public void Record(Dec.Recorder recorder)
         {
             var tree = State.Current.Value?.tree;
@@ -96,16 +133,26 @@ namespace Arbor
                     return;
                 }
 
-                recorder.Record(ref identifier.label, "key");
+                // A definition outside any State writes its item position even when it names no variable, so a walk of its recorded positions (Dec.Reflection.Enumerate) finds where one would go. Within a State a parameter has no item, if it ever had one, and writes none, so a save holds no key.
+                if (tree == null || item != null)
+                {
+                    recorder.Shared().Record(ref item, ItemLabel);
+                }
+                // a constant writes no label, where it once wrote a null one; the read below takes either
+                if (item == null && !string.IsNullOrEmpty(identifier.label))
+                {
+                    recorder.Record(ref identifier.label, KeyLabel);
+                }
                 if (IsConstant())
                 {
-                    recorder.Record(ref constant, nameof(constant));
+                    recorder.Record(ref constant, ConstantLabel);
                 }
                 return;
             }
 
-            // Dec reads into the value already there, which a field initializer may have filled; the record is the whole parameter, so a key it leaves out makes a constant rather than keeping the initializer's.
+            // Dec reads into the value already there, which a field initializer may have filled; the record is the whole parameter, so an item or key it leaves out makes a constant rather than keeping the initializer's.
             identifier = default;
+            item = null;
 
             int? savedIndex = null;
             recorder.Record(ref savedIndex, "index");
@@ -128,15 +175,16 @@ namespace Arbor
                 return;
             }
 
-            recorder.Record(ref identifier.label, "key");
-            recorder.Record(ref constant, nameof(constant));
+            recorder.Shared().Record(ref item, ItemLabel);
+            recorder.Record(ref identifier.label, KeyLabel);
+            recorder.Record(ref constant, ConstantLabel);
         }
 
         public override string ToString()
         {
             if (!IsConstant())
             {
-                return $"[{identifier.label}]";
+                return $"[{Label}]";
             }
             else
             {
