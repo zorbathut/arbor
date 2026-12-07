@@ -23,8 +23,9 @@ namespace ArborTest
                 this.amount = amount;
             }
 
-            public void Record(Dec.Recorder recorder)
+            public override void Record(Dec.Recorder recorder)
             {
+                base.Record(recorder);
                 recorder.Record(ref ValueId, "value");
                 recorder.Record(ref amount, nameof(amount));
             }
@@ -47,8 +48,9 @@ namespace ArborTest
                 TextId = text;
             }
 
-            public void Record(Dec.Recorder recorder)
+            public override void Record(Dec.Recorder recorder)
             {
+                base.Record(recorder);
                 recorder.Record(ref TextId, "text");
             }
 
@@ -70,8 +72,9 @@ namespace ArborTest
                 ValueId = value;
             }
 
-            public void Record(Dec.Recorder recorder)
+            public override void Record(Dec.Recorder recorder)
             {
+                base.Record(recorder);
                 recorder.Record(ref ValueId, "value");
             }
 
@@ -90,8 +93,9 @@ namespace ArborTest
         {
             public BlackboardParameter<int> ValueId = BlackboardParameter<int>.Tree("initializer");
 
-            public void Record(Dec.Recorder recorder)
+            public override void Record(Dec.Recorder recorder)
             {
+                base.Record(recorder);
                 recorder.Record(ref ValueId, "value");
             }
 

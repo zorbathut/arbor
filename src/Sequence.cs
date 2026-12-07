@@ -36,8 +36,9 @@ namespace Arbor
             yield return Result.Success;
         }
 
-        public void Record(Dec.Recorder recorder)
+        public override void Record(Dec.Recorder recorder)
         {
+            base.Record(recorder);
             recorder.Shared().Record(ref m_children, "children");
         }
     }

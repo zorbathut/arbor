@@ -174,5 +174,13 @@ namespace Arbor
 
         public virtual void InitFields(TreeDec treeDec, List<Node> nodeList) { }
         public virtual void ResetFields() { }
+
+        // What every recordable node records whatever its type, ahead of its own; a node that implements Dec.IRecordable overrides this and calls it first. Node itself is not IRecordable, so this makes no node recordable that wasn't. Arbor records nothing here of its own: RecordExtension is for a project compiling Arbor alongside its own code, whose partial Node may hold data of its own on every node, the stock composites included.
+        public virtual void Record(Dec.Recorder recorder)
+        {
+            RecordExtension(recorder);
+        }
+
+        partial void RecordExtension(Dec.Recorder recorder);
     }
 }

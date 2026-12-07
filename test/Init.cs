@@ -91,8 +91,9 @@ namespace ArborTest
                 }
             }
 
-            public void Record(Dec.Recorder recorder)
+            public override void Record(Dec.Recorder recorder)
             {
+                base.Record(recorder);
                 recorder.Record(ref value, nameof(value));
             }
 
